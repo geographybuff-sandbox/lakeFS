@@ -35,7 +35,7 @@ jobs:
         with:
           base: base/api/swagger.yml
           revision: changed/api/swagger.yml
-          fail-on-diff: true
+          fail-on: ERR
       - name: Check lakeFS swagger YAML forward compatibility
         id: test_swagger_forward_breaking_changes
         uses: oasdiff/oasdiff-action/changelog@main
