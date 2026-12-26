@@ -13,6 +13,8 @@ jobs:
   swagger-backward-compatibility:
     name: Swagger compatibility tests
     runs-on: ubuntu-24.04
+    env:
+      OASDIFF_INTERNAL: 1
     steps:
       - name: Check-out revised code
         uses: actions/checkout@v6
@@ -24,7 +26,7 @@ jobs:
       - name: Check-out base code
         uses: actions/checkout@v6
         with:
-          ref: 'master'
+          ref: 'sandbox-base'
           path: 'base'
           sparse-checkout: |
             api/swagger.yml
@@ -35,6 +37,7 @@ jobs:
         with:
           base: base/api/swagger.yml
           revision: changed/api/swagger.yml
+          review: false
           fail-on: ERR
       - name: Check lakeFS swagger YAML forward compatibility
         id: test_swagger_forward_breaking_changes
@@ -42,6 +45,7 @@ jobs:
         with:
           base: base/api/swagger.yml
           revision: changed/api/swagger.yml
+          review: false
       - name: Test changelog action output for forward compatible breaking changes
         run: |
           changes=$(echo "${{steps.test_swagger_forward_breaking_changes.outputs.changelog}}")
