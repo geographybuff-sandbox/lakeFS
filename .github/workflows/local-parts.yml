@@ -1,0 +1,60 @@
+name: OpenAPI check, master and branch
+
+on:
+  push:
+    branches: [ci/openapi-check-local-parts]
+
+permissions:
+  contents: read
+
+env:
+  BASE: b9d6ec68db83d56f07290f4bc6915c6f02796a37
+  BRANCH: 9f49d0d224b9a469b695b23c6888eb54248eb0d9
+
+jobs:
+  replay:
+    name: Replay API changes and actionlint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: harness
+          sparse-checkout: .github/local-parts
+      - uses: actions/checkout@v6
+        with:
+          path: repo
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+      - uses: actions/checkout@v6
+        with:
+          repository: oasdiff/oasdiff-action
+          ref: 3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9
+          path: action
+      - name: Commits and versions
+        run: |
+          echo "RESULT branch = $(git -C repo rev-parse HEAD)"; echo "RESULT master = $(git -C repo rev-parse HEAD^)"
+          test "$(git -C repo rev-parse HEAD)" = "$BRANCH"
+          test "$(git -C repo rev-parse HEAD^)" = "$BASE"
+          git -C repo diff HEAD^ HEAD
+          grep PRETTY_NAME /etc/os-release; uname -mr; docker --version
+          python3 -c 'import yaml; print("PyYAML", yaml.__version__)' || sudo apt-get install -y python3-yaml
+      - name: actionlint 1.7.12 on the workflow of both
+        run: |
+          curl -sSfLO https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint_1.7.12_linux_amd64.tar.gz" | sha256sum -c
+          tar xzf actionlint_1.7.12_linux_amd64.tar.gz actionlint; ./actionlint --version; shellcheck --version | grep ^version
+          for c in "$BASE" "$BRANCH"; do
+            git -C repo show "$c:.github/workflows/openapi-breaking-changes.yaml" > check.yaml
+            ./actionlint -verbose check.yaml; echo "RESULT actionlint ${c:0:9} exit 0"
+          done
+      - name: Build the images of the two actions
+        run: |
+          for a in breaking changelog; do docker build -q -t "oasdiff-$a" "action/$a"; done
+          docker run --rm --entrypoint oasdiff oasdiff-breaking --version
+          docker pull -q debian:trixie-slim
+      - name: Replay
+        env:
+          ACTION_DIR: ${{ github.workspace }}/action
+        run: python3 -u harness/.github/local-parts/replay.py
