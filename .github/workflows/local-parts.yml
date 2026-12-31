@@ -52,9 +52,10 @@ jobs:
             cat "lint-${c:0:9}.txt"; echo "RESULT actionlint with shellcheck ${c:0:9} exit $rc, $(wc -l < "lint-${c:0:9}.txt") notes"
           done
           cmp "lint-${BASE:0:9}.txt" "lint-${BRANCH:0:9}.txt"; echo "RESULT the notes are the same on both"
-      - name: Build the images of the two actions
+      - name: Build the image that both actions use
         run: |
-          for a in breaking changelog; do docker build -q -t "oasdiff-$a" "action/$a"; done
+          grep -H 'image:' action/breaking/action.yml action/changelog/action.yml # both use breaking/Dockerfile
+          docker build -q -t oasdiff-breaking action/breaking && docker tag oasdiff-breaking oasdiff-changelog
           docker run --rm --entrypoint oasdiff oasdiff-breaking --version
           docker pull -q debian:trixie-slim
       - name: Replay
