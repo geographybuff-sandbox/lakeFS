@@ -47,8 +47,11 @@ jobs:
           tar xzf actionlint_1.7.12_linux_amd64.tar.gz actionlint; ./actionlint --version; shellcheck --version | grep ^version
           for c in "$BASE" "$BRANCH"; do
             git -C repo show "$c:.github/workflows/openapi-breaking-changes.yaml" > check.yaml
-            ./actionlint -verbose check.yaml; echo "RESULT actionlint ${c:0:9} exit 0"
+            ./actionlint -shellcheck= check.yaml; echo "RESULT actionlint without shellcheck ${c:0:9} exit 0"
+            rc=0; ./actionlint -oneline check.yaml > "lint-${c:0:9}.txt" || rc=$?
+            cat "lint-${c:0:9}.txt"; echo "RESULT actionlint with shellcheck ${c:0:9} exit $rc, $(wc -l < "lint-${c:0:9}.txt") notes"
           done
+          cmp "lint-${BASE:0:9}.txt" "lint-${BRANCH:0:9}.txt"; echo "RESULT the notes are the same on both"
       - name: Build the images of the two actions
         run: |
           for a in breaking changelog; do docker build -q -t "oasdiff-$a" "action/$a"; done
